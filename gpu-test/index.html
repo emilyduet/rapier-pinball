@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<!-- EmilyDuet:start -->
+<!--
+  顯卡測試：你的裝置跑得動幾顆彈珠？
+  製作：EmilyDuet（YouTube）https://www.youtube.com/channel/UC3T-DiCgDp4_JdcTGE6ZIFQ
+  原版：https://emilyduet.github.io/rapier-pinball/gpu-test/
+  專案：https://github.com/emilyduet/rapier-pinball
+  授權：CC BY-NC 4.0。可以分享和修改，請保留這段、標示 EmilyDuet 並附上原版連結；不可以商業使用。
+-->
+<link rel="canonical" href="https://emilyduet.github.io/rapier-pinball/gpu-test/"><meta name="author" content="EmilyDuet"><meta name="copyright" content="EmilyDuet，CC BY-NC 4.0"><link rel="license" href="https://creativecommons.org/licenses/by-nc/4.0/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "CreativeWork", "name": "顯卡測試：你的裝置跑得動幾顆彈珠？", "url": "https://emilyduet.github.io/rapier-pinball/gpu-test/", "author": {"@type": "Organization", "name": "EmilyDuet", "url": "https://www.youtube.com/channel/UC3T-DiCgDp4_JdcTGE6ZIFQ"}, "license": "https://creativecommons.org/licenses/by-nc/4.0/", "isBasedOn": "https://github.com/emilyduet/rapier-pinball"}</script>
+<!-- EmilyDuet:end -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>顯卡測試：你的裝置跑得動幾顆彈珠？</title>
+<style>#box{position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));z-index:10;background:rgba(10,12,24,.8);border-radius:16px;padding:14px 16px;font-size:16px;line-height:1.5;max-width:min(330px,calc(100vw - 90px))}#box h1{font-size:20px;margin:0 0 6px}#box b{font-variant-numeric:tabular-nums;font-size:20px}#gpu{color:#a9b2cc;font-size:13px;word-break:break-all}
+#bar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:min(96vw,760px)}#bar .on{outline:3px solid #ffd34d}#k-mute{display:none!important}</style></head><body>
+<div id="box"><h1>顯卡測試</h1><div>算物理 <b id="p">–</b> 毫秒</div><div>畫畫面 <b id="d">–</b> 毫秒</div><div>每秒 <b id="f">–</b> 格</div><div id="gpu"></div></div><div id="bar"></div>
+<script src="../vendor/tone/Tone.js"></script>
+<script type="importmap">{"imports":{"three":"../vendor/three/build/three.module.js","three/addons/":"../vendor/three/examples/jsm/","rapier":"../vendor/rapier/rapier.js","kit":"../vendor/kit.js"}}</script>
+<script type="module">
+// 同一批彈珠，分開量「算物理」和「畫畫面」。物理有兩種：Rapier（CPU）、自己寫的 WebGPU 版（顯卡，簡化過：只有球對球、球對牆，沒有旋轉和摩擦）
+import {THREE,stage,tex,rng,Q} from 'kit';
+const $=s=>document.querySelector(s),R=.17,DT=1/60,COL=[0xff5a5a,0x46a6ff,0x52d98b,0xffd23f,0xb07bff,0xff8fc0,0x3fe0e0,0xffffff];
+const K=await stage({bg:0x12152b,fov:36,env:.5,sunI:1.8,shadow:2048}),{scene,camera,renderer}=K,gl=renderer.getContext(),px=new Uint8Array(4);
+const ext=gl.getExtension('WEBGL_debug_renderer_info'),GPU=gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER);$('#gpu').textContent=GPU;
+const swirl=tex(256,128,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);for(let i=0;i<5;i++){c.strokeStyle=['#ffffff','#9fb4ff','#ffc9a3','#c8ffe0','#ffffff'][i];c.lineWidth=15;c.beginPath();for(let x=0;x<=w;x+=8)c.lineTo(x,h*(.1+i*.2)+Math.sin(x/w*Math.PI*2+i)*17);c.stroke()}});
+const geo=new THREE.SphereGeometry(R,24,16),mat=new THREE.MeshPhysicalMaterial({map:swirl,roughness:.08,clearcoat:1,clearcoatRoughness:.03,envMapIntensity:1.6});
+const pick=i=>Math.imul(i+11,2654435761)>>>29,side=n=>Math.cbrt(n*.034)+.35,lat=(n,L)=>{const r=rng(5),s=R*2.25,k=Math.floor((L-R*2)/s),o=[];for(let i=0;i<n;i++)o.push([(i%k-(k-1)/2)*s+(r()-.5)*.05,L*.35+Math.floor(i/k/k)*s,((i/k|0)%k-(k-1)/2)*s+(r()-.5)*.05]);return o};
+const G=new THREE.Group;scene.add(G);const glass=new THREE.MeshStandardMaterial({color:0x9fd0ff,transparent:true,opacity:.1,roughness:.05,side:THREE.DoubleSide,depthWrite:false}),floor=new THREE.MeshStandardMaterial({color:0x2b3157,roughness:.7});
+const setTank=L=>{G.clear();const H=L*2.1,f=new THREE.Mesh(new THREE.BoxGeometry(L*5,.2,L*5),floor);f.position.y=-.1;f.receiveShadow=true;const b=new THREE.Mesh(new THREE.BoxGeometry(L,H,L),glass);b.position.y=H/2;const e=new THREE.LineSegments(new THREE.EdgesGeometry(b.geometry),new THREE.LineBasicMaterial({color:0xbfe0ff}));e.position.copy(b.position);G.add(f,b,e);
+ K.light.position.set(L*.8,L*3,L*1.2);Object.assign(K.light.shadow.camera,{left:-L*1.6,right:L*1.6,top:L*1.8,bottom:-L*1.6,far:L*8});K.light.shadow.camera.updateProjectionMatrix();
+ cam=L};let cam=4;const place=t=>{const a=t*.25+.6,p=K.W/K.H,d=cam*(p<1?4.8:3.7);camera.position.set(Math.sin(a)*d,cam*2,Math.cos(a)*d);camera.lookAt(0,cam*.92,0)};
+/* ── A. Rapier（CPU） ── */
+const rapier=n=>{const L=side(n),sw=K.swarm(geo,mat,n);setTank(L);const w=(x,y,z,a,b,c)=>K.add({shape:'box',size:[a,b,c],pos:[x,y,z],type:'fix',rest:.2,fric:.3}),H=L*6,W=[w(0,-.5,0,L+2,1,L+2),w(L/2+.5,H/2,0,1,H,L+2),w(-L/2-.5,H/2,0,1,H,L+2),w(0,H/2,L/2+.5,L+2,H,1),w(0,H/2,-L/2-.5,L+2,H,1)];
+ lat(n,L).forEach((p,i)=>sw.add({shape:'ball',size:[R],pos:p,rest:.3,fric:.2,color:COL[pick(i)]}));return{sw,step(){const t=performance.now();K.world.step();const p=performance.now()-t;for(const b of sw.list){const q=b.body.translation(),r=b.body.rotation();b.p0.copy(b.p1.set(q.x,q.y,q.z));b.q0.copy(b.q1.set(r.x,r.y,r.z,r.w))}K.sync(1);return p},end(){for(const b of[...sw.list])K.remove(b);W.forEach(K.remove);sw.mesh.removeFromParent();sw.mesh.dispose()}}};
+/* ── B. WebGPU（顯卡）：格子找鄰居，每一格畫面分 6 小步，每小步修 2 次重疊 ── */
+const SUB=6,WG=`struct P{n:u32,g:u32,gy:u32,pad:u32,L:f32,R:f32,dt:f32,c:f32};@group(0)@binding(0)var<uniform>u:P;@group(0)@binding(1)var<storage,read_write>x:array<vec4f>;@group(0)@binding(2)var<storage,read_write>o:array<vec4f>;@group(0)@binding(3)var<storage,read_write>y:array<vec4f>;@group(0)@binding(4)var<storage,read_write>cn:array<atomic<u32>>;@group(0)@binding(5)var<storage,read_write>ce:array<u32>;
+fn cell(p:vec3f)->vec3i{return vec3i(clamp(floor((p+vec3f(u.L*.5,0.,u.L*.5))/u.c),vec3f(0.),vec3f(f32(u.g)-1.,f32(u.gy)-1.,f32(u.g)-1.)));}fn id(c:vec3i)->u32{return u32(c.x)+u32(c.z)*u.g+u32(c.y)*u.g*u.g;}
+fn wall(p:vec3f)->vec3f{let h=u.L*.5-u.R;return vec3f(clamp(p.x,-h,h),max(p.y,u.R),clamp(p.z,-h,h));}
+@compute @workgroup_size(256)fn clr(@builtin(global_invocation_id)i:vec3u){if(i.x<arrayLength(&cn)){atomicStore(&cn[i.x],0u);}}
+@compute @workgroup_size(256)fn mv(@builtin(global_invocation_id)i:vec3u){if(i.x>=u.n){return;}let p=x[i.x].xyz;var v=(p-o[i.x].xyz)/u.dt*.9985;v.y-=9.81*u.dt;let s=length(v);if(s>14.){v*=14./s;}o[i.x]=vec4f(p,0.);x[i.x]=vec4f(wall(p+v*u.dt),0.);}
+@compute @workgroup_size(256)fn put(@builtin(global_invocation_id)i:vec3u){if(i.x>=u.n){return;}let c=id(cell(x[i.x].xyz));let k=atomicAdd(&cn[c],1u);if(k<8u){ce[c*8u+k]=i.x;}}
+@compute @workgroup_size(256)fn fix(@builtin(global_invocation_id)i:vec3u){if(i.x>=u.n){return;}let p=x[i.x].xyz;let c=cell(p);var d=vec3f(0.);var m=0.;for(var a=-1;a<2;a++){for(var b=-1;b<2;b++){for(var e=-1;e<2;e++){let q=c+vec3i(a,b,e);if(any(q<vec3i(0))||q.x>=i32(u.g)||q.z>=i32(u.g)||q.y>=i32(u.gy)){continue;}let k=id(q);let z=min(atomicLoad(&cn[k]),8u);for(var j=0u;j<z;j++){let w=ce[k*8u+j];if(w==i.x){continue;}let r=p-x[w].xyz;let l=length(r);if(l<u.R*2.&&l>1e-6){d+=r/l*(u.R*2.-l)*.5;m+=1.;}}}}}y[i.x]=vec4f(wall(p+d*select(1.,1.5/m,m>1.5)),0.);}
+@compute @workgroup_size(256)fn cp(@builtin(global_invocation_id)i:vec3u){if(i.x<u.n){x[i.x]=y[i.x];}}`;
+let dev=null;const webgpu=async n=>{if(!dev){const a=await navigator.gpu?.requestAdapter({powerPreference:'high-performance'});if(!a)return null;dev=await a.requestDevice({requiredLimits:{maxStorageBufferBindingSize:a.limits.maxStorageBufferBindingSize,maxBufferSize:a.limits.maxBufferSize}});dev.lost.then(e=>console.log('顯卡中斷',e.message))}
+ const L=side(n),c=R*2.02,g=Math.ceil(L/c),gy=Math.ceil(L*7/c),B=(s,u)=>dev.createBuffer({size:s,usage:u}),S=GPUBufferUsage,st=S.STORAGE|S.COPY_DST|S.COPY_SRC,ub=B(32,S.UNIFORM|S.COPY_DST),x=B(n*16,st),o=B(n*16,st),y=B(n*16,st),cn=B(g*g*gy*4,st),ce=B(g*g*gy*32,st),rb=B(n*16,S.MAP_READ|S.COPY_DST);setTank(L);
+ const u=new ArrayBuffer(32);new Uint32Array(u,0,4).set([n,g,gy,0]);new Float32Array(u,16).set([L,R,DT/SUB,c]);dev.queue.writeBuffer(ub,0,u);const a0=new Float32Array(n*4);lat(n,L).forEach((p,i)=>a0.set(p,i*4));dev.queue.writeBuffer(x,0,a0);dev.queue.writeBuffer(o,0,a0);
+ const mod=dev.createShaderModule({code:WG}),bl=dev.createBindGroupLayout({entries:[0,1,2,3,4,5].map(i=>({binding:i,visibility:4,buffer:{type:i?'storage':'uniform'}}))}),pl=dev.createPipelineLayout({bindGroupLayouts:[bl]}),pp={};for(const e of['clr','mv','put','fix','cp'])pp[e]=await dev.createComputePipelineAsync({layout:pl,compute:{module:mod,entryPoint:e}});
+ const bg=dev.createBindGroup({layout:bl,entries:[ub,x,o,y,cn,ce].map((b,i)=>({binding:i,resource:{buffer:b}}))}),nw=Math.ceil(n/256),cw=Math.ceil(g*g*gy/256);
+ const sw=new THREE.InstancedMesh(geo,mat,n),m=new THREE.Matrix4,cc=new THREE.Color;sw.castShadow=sw.receiveShadow=true;sw.frustumCulled=false;for(let i=0;i<n;i++)sw.setColorAt(i,cc.set(COL[pick(i)]));scene.add(sw);
+ return{async step(){const t=performance.now(),e=dev.createCommandEncoder(),q=e.beginComputePass();q.setBindGroup(0,bg);const go=(k,w)=>{q.setPipeline(pp[k]);q.dispatchWorkgroups(w)};for(let s=0;s<SUB;s++){go('mv',nw);for(let r=0;r<2;r++){go('clr',cw);go('put',nw);go('fix',nw);go('cp',nw)}}q.end();e.copyBufferToBuffer(x,0,rb,0,n*16);dev.queue.submit([e.finish()]);try{await rb.mapAsync(1)}catch(e){return 0}const f=new Float32Array(rb.getMappedRange()),el=sw.instanceMatrix.array;const p=performance.now()-t;for(let i=0;i<n;i++){el[i*16]=el[i*16+5]=el[i*16+10]=el[i*16+15]=1;el[i*16+12]=f[i*4];el[i*16+13]=f[i*4+1];el[i*16+14]=f[i*4+2]}this.low=f[1];rb.unmap();sw.instanceMatrix.needsUpdate=true;return p},end(){sw.removeFromParent();sw.dispose();[ub,x,o,y,cn,ce,rb].forEach(b=>b.destroy())}}};
+const draw=()=>{const t=performance.now();renderer.render(scene,camera);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return performance.now()-t};   // readPixels：等顯卡真的畫完才停錶
+// 給測試程式用：__bench('cpu'|'gpu', 幾顆, 跑幾步, 前面幾步不算) → 每一步的平均毫秒
+window.__bench=async(kind,n,steps=150,skip=40,nodraw=false)=>{busy=true;cur?.end();cur=kind==='gpu'?await webgpu(n):rapier(n);if(!cur)return null;let P=[],D=[];for(let i=0;i<steps;i++){const p=await cur.step();place(i/60);const d=nodraw&&i<steps-1?0:draw();if(i>=skip){P.push(p);D.push(d)}}const md=a=>a.sort((x,y)=>x-y)[a.length>>1],av=a=>a.reduce((x,y)=>x+y,0)/a.length;return{kind,n,phys:+av(P).toFixed(3),physMed:+md(P).toFixed(3),draw:+av(D).toFixed(3),drawMed:+md(D).toFixed(3),gpu:GPU,size:[gl.drawingBufferWidth,gl.drawingBufferHeight]}};
+let cur=null,busy=false,N=+(Q.get('n')||1000),kind=Q.get('gpu')?'gpu':'cpu';
+const bar=$('#bar'),mk=(t,f,on)=>{const b=document.createElement('button');b.className='k-btn'+(on?' on':'');b.textContent=t;b.onclick=f;bar.append(b)};
+const menu=()=>{bar.innerHTML='';for(const n of[200,1000,3000,10000,30000])mk(n.toLocaleString()+' 顆',()=>{N=n;start()},n===N);if(navigator.gpu)mk(kind==='cpu'?'物理：CPU（Rapier）':'物理：顯卡（WebGPU）',()=>{kind=kind==='cpu'?'gpu':'cpu';start()})};
+let gen=0;const start=async()=>{const me=++gen;menu();cur?.end();cur=null;const c=kind==='gpu'?await webgpu(N):rapier(N);if(me!==gen||!c){c?.end();if(!c){kind='cpu';start()}return}cur=c;let n=0,p=0,d=0,t0=performance.now(),k=0;const go=async()=>{if(me!==gen||busy)return;p+=await cur.step();if(me!==gen||busy)return;place(k++/60);d+=draw();n++;const t=performance.now();if(t-t0>500){$('#p').textContent=(p/n).toFixed(1);$('#d').textContent=(d/n).toFixed(1);$('#f').textContent=Math.round(n*1000/(t-t0));n=p=d=0;t0=t}requestAnimationFrame(go)};go()};
+let CT=0;window.__set=async(k,n,p,d,label)=>{busy=true;cur?.end();kind=k;N=n;menu();bar.style.display='none';CT=0;cur=k==='gpu'?await webgpu(n):rapier(n);$('#p').textContent=p;$('#d').textContent=d;$('#f').textContent=d>99?(1000/(p+d)).toFixed(1):Math.min(60,Math.round(1000/(p+d)));$('#box h1').textContent=n.toLocaleString()+' 顆彈珠';$('#gpu').textContent=label};window.__one=async(s=2)=>{for(;s--;)await cur.step();place(CT+=1/30);draw()};
+if(Q.has('hold'))busy=true;else start();window.__ready=true;
+</script><!-- EmilyDuet:start -->
+<a id="ed-credit" href="https://www.youtube.com/channel/UC3T-DiCgDp4_JdcTGE6ZIFQ" target="_blank" rel="noopener" style="position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:2147483647;writing-mode:vertical-rl;padding:10px 4px;border-radius:0 7px 7px 0;background:rgba(12,15,26,.55);color:#fff;font:600 12px/1.2 system-ui,'Microsoft JhengHei',sans-serif;letter-spacing:.06em;text-decoration:none">EmilyDuet</a>
+<script>(()=>{const a=document.getElementById('ed-credit'),h=location.hostname;for(const k of['pointerdown','mousedown','touchstart','click'])a.addEventListener(k,e=>e.stopPropagation());
+if(h&&h!=='emilyduet.github.io'&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(h)){a.textContent='原作 EmilyDuet，看原版';a.href='https://emilyduet.github.io/rapier-pinball/gpu-test/'}
+console.log('%cEmilyDuet','font:700 22px sans-serif;color:#ff8a5c','\n原版：https://emilyduet.github.io/rapier-pinball/gpu-test/\n頻道：https://www.youtube.com/channel/UC3T-DiCgDp4_JdcTGE6ZIFQ\n授權：CC BY-NC 4.0，分享請標示出處')})()</script>
+<!-- EmilyDuet:end -->
+</body></html>
