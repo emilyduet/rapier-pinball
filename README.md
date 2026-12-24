@@ -6,7 +6,7 @@
 
 **直接玩（手機、電腦都可以，不用下載）：https://emilyduet.github.io/rapier-pinball/**
 
-影片：TgNyRPtkseI
+影片：https://youtu.be/TgNyRPtkseI
 
 ![彈珠雨](media/jackpot.jpg)
 
